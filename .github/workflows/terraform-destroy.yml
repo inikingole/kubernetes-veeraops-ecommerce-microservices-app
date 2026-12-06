@@ -1,0 +1,85 @@
+
+name: Terraform Destroy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_destroy:
+        description: 'Type DESTROY to confirm infrastructure deletion'
+        required: true
+        type: string
+
+env:
+  AWS_REGION: us-east-1
+  TF_VERSION: "1.12.2"
+  TF_WORKING_DIR: EKS-Terraform
+
+jobs:
+  terraform-destroy:
+    name: Terraform Destroy Infrastructure
+    runs-on: ubuntu-latest
+
+    # GitHub production environment approval, if configured
+    environment:
+      name: production
+
+    steps:
+
+      - name: Verify Destroy Confirmation
+        run: |
+          if [ "${{ inputs.confirm_destroy }}" != "DESTROY" ]; then
+            echo "Invalid confirmation. Type DESTROY to continue."
+            exit 1
+          fi
+
+          echo "Destroy confirmation received."
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # AWS Authentication
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS Identity
+        run: |
+          aws sts get-caller-identity
+
+      # Setup Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Version
+        run: terraform version
+
+      # Initialize Existing Terraform State
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform init -input=false
+
+      # Generate Destroy Plan
+      - name: Terraform Destroy Plan
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform plan -destroy -input=false -out=tfplan
+
+      # Execute Destroy
+      - name: Terraform Destroy Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform apply -input=false -auto-approve tfplan
+
+      # Verify Remaining Terraform Resources
+      - name: Verify Terraform State
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform state list || true
+
+          echo "Terraform destroy workflow completed."
