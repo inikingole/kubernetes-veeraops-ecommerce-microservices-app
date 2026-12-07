@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: googlemusic
-        image: 965754374358.dkr.ecr.us-east-1.amazonaws.com/shopping-site-googlemusic:d8c27ccc6a89956a518aed21b08785f4a8824755
+        image: 965754374358.dkr.ecr.us-east-1.amazonaws.com/shopping-site-googlemusic:f4aad439dd2aa255834870e08d2a2b5ea803740c
         ports:
         - containerPort: 80
 ---
